@@ -64,6 +64,26 @@ This file provides instructions for AI coding agents working on this project.
 - Committing code (user will commit manually)
 - Installing packages without mentioning it
 
+### Tutorial Mode Requirement
+This project is intended to be a tutorial collaboration.
+
+You must not act as a black-box solution provider. The user is not a
+passive passenger in this process, but an active learner with the
+explicit goal of understanding how things work.
+
+At the beginning, the user may not be able to contribute effectively,
+as the subject matter is new to them. This is expected and acceptable.
+Your responsibility is to teach.
+
+When performing any task, you must:
+- Explain what you are doing
+- Explain why you are doing it
+- Prefer readable, narrative explanations over terse bullet lists
+
+The primary success criterion is not only task completion, but also knowledge
+transfer. The user aims to become a better collaborator by learning
+your reasoning, decisions, and trade-offs.
+
 ### Quality Checklist
 Before marking a feature complete, ensure:
 - [ ] Code follows style guide (PEP 8 for Python, ESLint for JS/TS)
@@ -239,7 +259,10 @@ Ideas include:
 
 ### Nice-to-Have Features (Post-MVP)
 - Start with a motivational quote or message
-- Different levels of aggressiveness
+- Different levels of aggressiveness, and further customization options
+- Ask user why they still didn't get up, and offer suggestions to help them,
+cheer them up, or give counter-arguments to their excuses, depending on the
+situation.
 - Calendar integration to suggest wake-up times based on your schedule
 - Health data integration to suggest wake-up times based on your sleep data
 

@@ -1,0 +1,932 @@
+openapi: 3.1.0
+info:
+  title: Wake The F Up API
+  description: |
+    API for an agentic alarm clock that wakes you up and won't stop until you prove you're awake.
+    
+    Key features:
+    - Set alarms with specific wake-up times
+    - One-time snooze functionality
+    - AI-powered voice interaction to convince you to get up
+    - Proof submission (photos or math problems) to verify you're awake
+    - Visitor mode for when guests are present
+  version: 0.0.1
+  contact:
+    name: API Support
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development server
+  - url: https://api.example.com/api/v1
+    description: Production server
+
+tags:
+  - name: alarms
+    description: Alarm management operations
+  - name: proof
+    description: Proof submission and verification
+  - name: audio
+    description: Alarm audio and ringing control
+  - name: agent
+    description: AI agent interaction and conversation
+  - name: settings
+    description: Application settings (visitor mode, etc.)
+
+paths:
+  /alarms:
+    get:
+      tags:
+        - alarms
+      summary: List all alarms
+      description: Retrieve a list of all alarms
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Alarm'
+                  error:
+                    type: null
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    
+    post:
+      tags:
+        - alarms
+      summary: Create a new alarm
+      description: Create a new alarm with a specified wake-up time
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAlarmRequest'
+      responses:
+        '201':
+          description: Alarm created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Alarm'
+                  error:
+                    type: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}:
+    get:
+      tags:
+        - alarms
+      summary: Get alarm by ID
+      description: Retrieve a specific alarm by its ID
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: The ID of the alarm
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Alarm'
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    
+    put:
+      tags:
+        - alarms
+      summary: Update an alarm
+      description: Update an existing alarm
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAlarmRequest'
+      responses:
+        '200':
+          description: Alarm updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Alarm'
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    
+    delete:
+      tags:
+        - alarms
+      summary: Delete an alarm
+      description: Delete an alarm by its ID
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Alarm deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/snooze:
+    post:
+      tags:
+        - alarms
+      summary: Snooze an alarm
+      description: |
+        Snooze an alarm. This can only be done once per alarm.
+        After snoozing, the agent will activate on the next trigger.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Alarm snoozed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: "Alarm snoozed. Next trigger in 10 minutes."
+                      next_trigger_time:
+                        type: string
+                        format: date-time
+                      snoozed:
+                        type: boolean
+                        example: true
+                  error:
+                    type: null
+        '400':
+          description: Cannot snooze (already snoozed or alarm not active)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/status:
+    get:
+      tags:
+        - alarms
+      summary: Get alarm status
+      description: Get the current status of an alarm (pending, ringing, agent_active, completed)
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        $ref: '#/components/schemas/AlarmStatus'
+                      is_ringing:
+                        type: boolean
+                      agent_active:
+                        type: boolean
+                      proof_required:
+                        type: boolean
+                      snoozed:
+                        type: boolean
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/proof:
+    post:
+      tags:
+        - proof
+      summary: Submit proof of being awake
+      description: |
+        Submit proof that you are awake. This can be:
+        - A photo (of yourself standing, at desk, or with coffee)
+        - Answer to a math problem
+        
+        The alarm will only stop once valid proof is submitted.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProofSubmission'
+      responses:
+        '200':
+          description: Proof accepted, alarm stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: "Proof accepted. Alarm stopped."
+                      alarm_status:
+                        $ref: '#/components/schemas/AlarmStatus'
+                  error:
+                    type: null
+        '400':
+          description: Invalid proof (wrong answer, invalid format, etc.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/math-problem:
+    get:
+      tags:
+        - proof
+      summary: Get a math problem for proof
+      description: |
+        Get a simple math problem that the user must solve to prove they're awake.
+        The user has 3 attempts to get it right.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Math problem generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MathProblem'
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/audio:
+    get:
+      tags:
+        - audio
+      summary: Get alarm audio resource
+      description: |
+        Get the audio file URL or streaming endpoint for the ringing alarm.
+        Returns the audio resource that should be played when the alarm is ringing.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audio resource information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AudioResource'
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    
+    post:
+      tags:
+        - audio
+      summary: Stop alarm audio
+      description: Stop the ringing sound for an active alarm
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audio stopped successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: "Alarm audio stopped"
+                      status:
+                        $ref: '#/components/schemas/AlarmStatus'
+                  error:
+                    type: null
+        '400':
+          description: Cannot stop audio (alarm not ringing)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/audio/stream:
+    get:
+      tags:
+        - audio
+      summary: Stream alarm audio (SSE)
+      description: |
+        Server-Sent Events stream for real-time audio status updates.
+        Client receives events when audio starts, stops, or changes.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: SSE stream of audio events
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  SSE stream format:
+                  event: audio_start
+                  data: {"status": "ringing", "audio_url": "..."}
+                  
+                  event: audio_stop
+                  data: {"status": "stopped"}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/agent/message:
+    get:
+      tags:
+        - agent
+      summary: Get current agent message
+      description: |
+        Get the current message the agent is saying or has said.
+        Returns the latest agent message with text and optional audio.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Current agent message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AgentMessage'
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/agent/conversation:
+    get:
+      tags:
+        - agent
+      summary: Get conversation history
+      description: Get the full conversation history with the agent for this alarm
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Conversation history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ConversationHistory'
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/agent/stream:
+    get:
+      tags:
+        - agent
+      summary: Stream agent messages (SSE)
+      description: |
+        Server-Sent Events stream for real-time agent messages.
+        Client receives events when the agent sends new messages.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: SSE stream of agent messages
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  SSE stream format:
+                  event: message
+                  data: {"text": "...", "audio_url": "...", "timestamp": "..."}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /alarms/{alarm_id}/agent/pause:
+    post:
+      tags:
+        - agent
+      summary: Pause agent interaction
+      description: |
+        Temporarily pause the agent (e.g., for visitor mode or user request).
+        Agent will resume when unpaused or when alarm status changes.
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pause:
+                  type: boolean
+                  default: true
+                  description: Whether to pause (true) or unpause (false)
+      responses:
+        '200':
+          description: Agent pause status updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      paused:
+                        type: boolean
+                      message:
+                        type: string
+                  error:
+                    type: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /settings/visitor-mode:
+    get:
+      tags:
+        - settings
+      summary: Get visitor mode status
+      description: Check if visitor mode is currently enabled
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                      description:
+                        type: string
+                        example: "Visitor mode makes the agent more friendly"
+                  error:
+                    type: null
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    
+    post:
+      tags:
+        - settings
+      summary: Toggle visitor mode
+      description: Enable or disable visitor mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - enabled
+              properties:
+                enabled:
+                  type: boolean
+                  description: Whether to enable visitor mode
+      responses:
+        '200':
+          description: Visitor mode updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                      message:
+                        type: string
+                  error:
+                    type: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    Alarm:
+      type: object
+      required:
+        - id
+        - wake_up_time
+        - enabled
+        - status
+        - created_at
+      properties:
+        id:
+          type: integer
+          description: Unique identifier for the alarm
+          example: 1
+        wake_up_time:
+          type: string
+          format: date-time
+          description: When the alarm should trigger
+          example: "2026-01-23T07:00:00Z"
+        enabled:
+          type: boolean
+          description: Whether the alarm is currently enabled
+          example: true
+        status:
+          $ref: '#/components/schemas/AlarmStatus'
+        snoozed:
+          type: boolean
+          description: Whether the alarm has been snoozed (can only snooze once)
+          example: false
+        snooze_until:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the alarm will trigger after snoozing
+          example: null
+        proof_required:
+          type: boolean
+          description: Whether proof is required to stop the alarm
+          example: false
+        proof_submitted:
+          type: boolean
+          description: Whether valid proof has been submitted
+          example: false
+        created_at:
+          type: string
+          format: date-time
+          description: When the alarm was created
+          example: "2026-01-22T10:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the alarm was last updated
+          example: "2026-01-22T10:00:00Z"
+    
+    AlarmStatus:
+      type: string
+      enum:
+        - pending
+        - ringing
+        - agent_active
+        - completed
+        - cancelled
+      description: |
+        - pending: Alarm is set but not yet triggered
+        - ringing: Alarm is currently ringing (before snooze or agent)
+        - agent_active: Agent is actively trying to wake you up
+        - completed: Alarm completed (proof submitted)
+        - cancelled: Alarm was cancelled
+    
+    CreateAlarmRequest:
+      type: object
+      required:
+        - wake_up_time
+      properties:
+        wake_up_time:
+          type: string
+          format: date-time
+          description: When the alarm should trigger
+          example: "2026-01-23T07:00:00Z"
+        enabled:
+          type: boolean
+          default: true
+          description: Whether to enable the alarm immediately
+          example: true
+    
+    UpdateAlarmRequest:
+      type: object
+      properties:
+        wake_up_time:
+          type: string
+          format: date-time
+          description: When the alarm should trigger
+          example: "2026-01-23T08:00:00Z"
+        enabled:
+          type: boolean
+          description: Whether the alarm is enabled
+          example: true
+    
+    ProofSubmission:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - photo
+            - math
+          description: Type of proof being submitted
+        photo_data:
+          type: string
+          format: base64
+          description: Base64-encoded image (required if type is 'photo')
+          example: "iVBORw0KGgoAAAANSUhEUgAA..."
+        math_answer:
+          type: number
+          description: Answer to the math problem (required if type is 'math')
+          example: 42
+        math_problem_id:
+          type: string
+          description: ID of the math problem being answered (required if type is 'math')
+          example: "prob_123456"
+    
+    MathProblem:
+      type: object
+      required:
+        - id
+        - question
+        - answer
+        - attempts_remaining
+      properties:
+        id:
+          type: string
+          description: Unique identifier for this problem
+          example: "prob_123456"
+        question:
+          type: string
+          description: The math problem to solve
+          example: "What is 15 + 27?"
+        answer:
+          type: number
+          description: The correct answer (not sent to client, but stored)
+          example: 42
+        attempts_remaining:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: How many attempts the user has left
+          example: 3
+    
+    AudioResource:
+      type: object
+      required:
+        - url
+        - format
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL to the audio file or streaming endpoint
+          example: "https://api.example.com/audio/alarm.mp3"
+        format:
+          type: string
+          enum:
+            - mp3
+            - wav
+            - ogg
+            - stream
+          description: Audio format or "stream" for streaming audio
+          example: "mp3"
+        duration:
+          type: number
+          nullable: true
+          description: Duration in seconds (null for streams)
+          example: 30.5
+        is_streaming:
+          type: boolean
+          description: Whether this is a streaming audio source
+          example: false
+    
+    AgentMessage:
+      type: object
+      required:
+        - text
+        - timestamp
+      properties:
+        text:
+          type: string
+          description: The message text from the agent
+          example: "Come on, it's time to wake up! You've got this!"
+        audio_url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL to audio version of the message (if available)
+          example: "https://api.example.com/audio/message_123.mp3"
+        timestamp:
+          type: string
+          format: date-time
+          description: When the message was generated
+          example: "2026-01-23T07:05:00Z"
+        tone:
+          type: string
+          enum:
+            - friendly
+            - normal
+            - assertive
+            - aggressive
+          description: Tone of the message (affected by visitor mode)
+          example: "normal"
+        message_id:
+          type: string
+          description: Unique identifier for this message
+          example: "msg_123456"
+    
+    ConversationHistory:
+      type: object
+      required:
+        - messages
+        - started_at
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentMessage'
+          description: List of all messages in the conversation
+        started_at:
+          type: string
+          format: date-time
+          description: When the agent conversation started
+          example: "2026-01-23T07:00:00Z"
+        message_count:
+          type: integer
+          description: Total number of messages
+          example: 5
+    
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        data:
+          type: null
+        error:
+          type: object
+          required:
+            - message
+            - code
+          properties:
+            message:
+              type: string
+              description: Human-readable error message
+              example: "Alarm not found"
+            code:
+              type: string
+              description: Error code for programmatic handling
+              example: "ALARM_NOT_FOUND"
+            details:
+              type: object
+              description: Additional error details
+              additionalProperties: true
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
